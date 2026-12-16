@@ -16,34 +16,63 @@ def isMissing(value):
 def countMissingValues(values):
     return sum(1 for v in values if isMissing(v))
 
+# попытка распарсить число из строки
+def parseNumber(value):
+    if value is None:
+        return None
+    s = str(value).strip()
+    if s.lower() in MISSING_VALUES:
+        return None
+    s = s.replace("$", "").replace(" ", "")
+    if ".." in s:
+        return None
+    s = s.rstrip(".")
+
+    # Экспоненциальная запись с запятой: "8,7e-0" → "8.7e-0"
+    if ("," in s) and (("e" in s.lower()) or ("E" in s)):
+        s = s.replace(",", ".")
+
+    if "," in s and "." in s:
+        s = s.replace(",", "")
+    elif "," in s:
+        parts = s.split(",")
+        if len(parts) == 2 and len(parts[1]) <= 2:
+            s = s.replace(",", ".")
+        else:
+            s = s.replace(",", "")
+    if s.count(".") > 1:
+        s = s.replace(".", "")
+    try:
+        return float(s)
+    except ValueError:
+        return None
+
 # нахождение минимума и максимума среди значений столбца. для чисел
 def getNumericRange(values):
     numericValues = []
     for value in values:
         if isMissing(value):
             continue
-        try:
-            numericValues.append(float(value))
-        except (ValueError, TypeError):
-            continue          # пропускаем нечисловые, а не return None
+        num = parseNumber(value)
+        if num is not None:
+            numericValues.append(num)
     if not numericValues:
         return None
     return min(numericValues), max(numericValues)
 
 # попытка распарсить строку в дату
 def parseDate(value):
-    """Парсит дату из множества форматов."""
     if value is None:
         return None
-    value = str(value).strip()
+    value = str(value).strip().strip('"').strip()
     value = value.replace(" -", "-").replace("- ", "-")
     value = value.replace("  ", " ")
 
     dateFormats = [
         "%Y-%m-%d", "%d.%m.%Y", "%d-%m-%Y", "%Y/%m/%d",
-        "%m/%d/%Y", "%m %d %Y", "%d %m %Y",
-        "%d %b %y", "%d %b %Y", "%b %d, %Y",
-        "%Y.%m.%d", "%m-%d-%y", "%m/%d-%y",
+        "%m/%d/%Y", "%m %d %Y", "%d %m %Y", "%m-%d-%Y",
+        "%d %b %y", "%d %b %Y", "%b %d, %Y", "%B %d, %Y",
+        "%Y.%m.%d", "%m-%d-%y", "%m/%d-%y", "%B %d, %Y",
     ]
     for fmt in dateFormats:
         try:
@@ -78,7 +107,7 @@ def countUniqueValues(values):
 Алгоритм:
 1. Берём непустые значения (str + strip).
 2. Считаем, сколько из них парсится как float (numericCount) и сколько как дата (dateCount).
-3. Если numericRatio >= 0.5 и >= dateRatio → "Числовой".
+3. Если numericRatio >= 0.8 и >= dateRatio → "Числовой".
 4. Если dateRatio >= 0.5 → "Дата".
 5. Иначе: если уникальных <= 20 → "Категориальный", иначе "Текстовый".
 6. Если непустых нет → "Пустой столбец".
@@ -92,12 +121,9 @@ def detectColumnType(values):
     numericCount = 0
     dateCount = 0
     for value in nonEmptyValues:
-        try:
-            float(value)
+        if parseNumber(value) is not None:
             numericCount += 1
             continue
-        except ValueError:
-            pass
         if parseDate(value) is not None:
             dateCount += 1
 
@@ -105,7 +131,7 @@ def detectColumnType(values):
     numericRatio = numericCount / total
     dateRatio = dateCount / total
 
-    if numericRatio >= 0.5 and numericRatio >= dateRatio:
+    if numericRatio >= 0.8 and numericRatio >= dateRatio:
         return "Числовой"
     if dateRatio >= 0.5:
         return "Дата"
@@ -138,10 +164,7 @@ def analyzeColumn(data, columnName):
 
 # формирование отчета
 def generateReport(data, columns):
-    report = []
-    for columnName in columns:
-        report.append(analyzeColumn(data, columnName))
-    return report
+    return [analyzeColumn(data, c) for c in columns]
 
 # формирование отчета для .txt
 def formatReport(report, totalRows):

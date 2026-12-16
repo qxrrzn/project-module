@@ -1,5 +1,4 @@
-from datetime import datetime
-from modules.dataAnalyzer import detectColumnType, getColumnValues, isMissing, parseDate
+from modules.dataAnalyzer import detectColumnType, getColumnValues, isMissing, parseDate, parseNumber
 from modules.logger import logger
 
 MISSING_VALUES = ["", "n/a", "na", "nan", "null", "none", "#n/a", "inf", "-"]
@@ -35,64 +34,13 @@ def removeDuplicates(data):
         logger.info(f"Удалено дубликатов: {removedCount}")
     return uniqueRows, removedCount
 
-# попытка распарсить дату из строки
-def parseDate(value):
-    if value is None:
-        return None
-    value = str(value).strip().strip('"').strip()
-    value = value.replace(" -", "-").replace("- ", "-")
-    value = value.replace("  ", " ")
-
-    dateFormats = [
-        "%Y-%m-%d", "%d.%m.%Y", "%d-%m-%Y", "%Y/%m/%d",
-        "%m/%d/%Y", "%m %d %Y", "%d %m %Y",
-        "%d %b %y", "%d %b %Y", "%b %d, %Y",   # April 5, 2018
-        "%B %d, %Y",                             # полное название месяца
-        "%Y.%m.%d", "%m-%d-%y", "%m/%d-%y",
-        "%Y-%m-%d", "%d.%m.%Y",
-    ]
-    for fmt in dateFormats:
-        try:
-            return datetime.strptime(value, fmt).date()
-        except ValueError:
-            continue
-    return None
-
-# попытка распарсить число из строки
-def parseNumber(value):
-    if value is None:
-        return None
-    s = str(value).strip()
-    if s.lower() in MISSING_VALUES:
-        return None
-
-    s = s.replace("$", "").replace(" ", "")
-
-    if "," in s and "." in s:
-        s = s.replace(",", "")
-    elif "," in s:
-        parts = s.split(",")
-        if len(parts) == 2 and len(parts[1]) <= 2:
-            s = s.replace(",", ".")
-        else:
-            s = s.replace(",", "")
-
-    if s.count(".") > 1:
-        s = s.replace(".", "")
-    try:
-        return float(s)
-    except ValueError:
-        return None
-
 # нормализация категориальных значений (M/Male, F/Female)
 def normalizeCategory(value):
     if value is None:
         return None
-    s = str(value).strip()
-    s = s.strip('"').strip()
+    s = str(value).strip().strip('"').strip()
     if not s:
         return None
-
     low = s.lower()
     if low in ("m", "male"):
         return "Male"
@@ -105,6 +53,7 @@ def convertDataTypes(data, columns):
     convertedData = []
     errorCount = 0
     columnTypes = {}
+    columnErrors = {}
 
     for column in columns:
         values = getColumnValues(data, column)
@@ -125,13 +74,19 @@ def convertDataTypes(data, columns):
                 if num is None:
                     convertedRow[column] = None
                     errorCount += 1
+                    columnErrors[column] = columnErrors.get(column, 0) + 1
+                    logger.warning(f"Не распарсено число: {repr(value)}")  # ← добавить
                 else:
                     convertedRow[column] = num
+                    if num > 50 and column == "Score":  # ← временно, для отладки
+                        logger.warning(f"Score > 50: {repr(value)} → {num}")
             elif colType == "Дата":
                 parsed = parseDate(value)
                 if parsed is None:
                     convertedRow[column] = None
                     errorCount += 1
+                    columnErrors[column] = columnErrors.get(column, 0) + 1
+                    logger.warning(f"Не распарсена дата: {repr(value)}")  # ← добавить
                 else:
                     convertedRow[column] = parsed
             elif colType == "Категориальный":
@@ -140,6 +95,9 @@ def convertDataTypes(data, columns):
                 convertedRow[column] = str(value).strip()
         convertedData.append(convertedRow)
 
+    for col, cnt in columnErrors.items():
+        logger.warning(f"Столбец '{col}': {cnt} ошибок преобразования")
+
     logger.info(f"Ошибок преобразования типов: {errorCount}")
     return convertedData, errorCount, columnTypes
 
@@ -147,7 +105,6 @@ def convertDataTypes(data, columns):
 def validateColumns(columns):
     if not columns:
         raise ValueError("CSV-файл не содержит столбцов.")
-
     fixed = []
     for i, c in enumerate(columns):
         if not c.strip():
