@@ -173,6 +173,7 @@ def plotPredictions(results, targetCol):
         ax.axis("off")
 
     plt.tight_layout()
+    plt.subplots_adjust(hspace=0.5)
     plt.show()
 
 # график остатков (yTrue - yPred) для каждой модели
@@ -196,4 +197,5 @@ def plotResiduals(results, targetCol):
         ax.axis("off")
 
     plt.tight_layout()
+    plt.subplots_adjust(hspace=0.5)
     plt.show()

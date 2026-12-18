@@ -16,10 +16,12 @@ class Logger:
         )
 
         consoleHandler = logging.StreamHandler()
+        consoleHandler.setLevel(logging.WARNING)
         consoleHandler.setFormatter(formatter)
         self.logger.addHandler(consoleHandler)
 
         fileHandler = logging.FileHandler(self.logPath, encoding="utf-8")
+        fileHandler.setLevel(logging.INFO)
         fileHandler.setFormatter(formatter)
         self.logger.addHandler(fileHandler)
 
