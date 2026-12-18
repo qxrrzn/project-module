@@ -1,20 +1,18 @@
 import os
 from modules.dataLoader import readCsv
 from modules.dataAnalyzer import generateReport, printReport
-from modules.dataCleaner import normalizeValues, removeDuplicates, convertDataTypes, validateColumns
+from modules.dataCleaner import normalizeValues, removeDuplicates, convertDataTypes, validateColumns, saveCsv
 from modules.logger import logger
 from modules.metrics import computeStatistics, printStatistics, formatStatistics
 from modules.correlations import computeCorrelations, printCorrelations, formatCorrelations
-from modules.outliers import detectOutliers, printOutliers, formatOutliers
+from modules.outliers import detectOutliers, printOutliers, formatOutliers, detectAllOutliers, formatAllOutliers, removeOutlierRows
 
-DATA_FILES = [
-    "automobile_dataset.csv",
-    "customer_dataset.csv",
-    "HR_dataset.csv",
-    "IMDB_dataset.csv",
-    "sales_dataset.csv",
-    "jobs_dataset.csv",
-]
+def listDataFiles():
+    if not os.path.isdir("data"):
+        return []
+    return sorted(
+        f for f in os.listdir("data") if f.lower().endswith(".csv")
+    )
 
 REPORTS_DIR = "reports"
 
@@ -67,7 +65,6 @@ def askNumericColumn(columns, columnTypes, prompt="Выберите числов
         print("В этом файле нет числовых столбцов.")
         return None
     return askChoice(prompt, numericCols)
-
 
 # статистика по выбранному столбцу
 def actionStatistics(data, columns, columnTypes):
@@ -152,6 +149,45 @@ def actionOutliers(data, columns, columnTypes):
             f.write(formatOutliers(result))
         print(f"Выбросы сохранены: {path}")
 
+def actionAllOutliers(data, columns, columnTypes, fileName):
+    print("\n" + "=" * 60)
+    print("Z-SCORE ПО ВСЕМ ЧИСЛОВЫМ СТОЛБЦАМ")
+    print("=" * 60)
+
+    results = detectAllOutliers(data, columns, columnTypes)
+    if not results:
+        print("В этом файле нет числовых столбцов.")
+        return None
+
+    print(formatAllOutliers(results))
+
+    fileNameOut = input("\nИмя для сохранения сводки (без расширения, Enter — не сохранять): ").strip()
+    if fileNameOut:
+        if not fileNameOut.endswith(".txt"):
+            fileNameOut += ".txt"
+        os.makedirs(REPORTS_DIR, exist_ok=True)
+        path = os.path.join(REPORTS_DIR, fileNameOut)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(formatAllOutliers(results))
+        print(f"Сводка сохранена: {path}")
+
+    answer = input("\nУдалить строки с выбросами? (y/n): ").strip().lower()
+    if answer in ("y", "yes", "д", "да"):
+        cleaned, removed = removeOutlierRows(data, columns, columnTypes)
+        print(f"Удалено строк с выбросами: {removed}")
+        print(f"Осталось строк:            {len(cleaned)}")
+
+        baseName = os.path.splitext(fileName)[0]
+        cleanedFileName = f"cleaned_{baseName}.csv"
+        cleanedPath = os.path.join("data", cleanedFileName)
+        saveCsv(cleaned, columns, cleanedPath)
+        print(f"Очищенные данные сохранены: {cleanedPath}")
+        print(f"Теперь можно выбрать '{cleanedFileName}' в главном меню.")
+        return cleaned
+    else:
+        print("Выбросы не удалены.")
+        return data
+
 # меню действий по выбранному файлу
 def fileMenu(fileName):
     while True:
@@ -163,11 +199,12 @@ def fileMenu(fileName):
         print("  3. Корреляции двух столбцов (п. 7)")
         print("  4. Выбросы z-score (п. 5)")
         print("  0. Назад к выбору файла")
+        print("  5. Z-score по всем числовым столбцам + очистка (п. 5)")
 
         choice = input("\nВаш выбор: ").strip()
         if choice == "0":
             return
-        if choice not in {"1", "2", "3", "4"}:
+        if choice not in {"1", "2", "3", "4", "5"}:
             print("Некорректный ввод.")
             continue
 
@@ -202,6 +239,8 @@ def fileMenu(fileName):
             actionCorrelations(data, columns, columnTypes)
         elif choice == "4":
             actionOutliers(data, columns, columnTypes)
+        elif choice == "5":
+            actionAllOutliers(data, columns, columnTypes, fileName)
 
 def main():
     dataDir = "data"
@@ -211,11 +250,12 @@ def main():
         return
 
     while True:
+        files = listDataFiles()
         print("\n" + "=" * 60)
         print("АНАЛИЗАТОР ДАННЫХ — ГЛАВНОЕ МЕНЮ")
         print("=" * 60)
         print("Доступные файлы:")
-        for i, f in enumerate(DATA_FILES, start=1):
+        for i, f in enumerate(files, start=1):
             print(f"  {i}. {f}")
         print("  0. Выход")
 
@@ -226,8 +266,8 @@ def main():
             return
         if raw.isdigit():
             idx = int(raw)
-            if 1 <= idx <= len(DATA_FILES):
-                fileMenu(DATA_FILES[idx - 1])
+            if 1 <= idx <= len(files):
+                fileMenu(files[idx - 1])
                 continue
         print("Некорректный ввод. Введите номер файла или 0.")
 
