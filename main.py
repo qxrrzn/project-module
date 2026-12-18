@@ -7,6 +7,7 @@ from modules.metrics import computeStatistics, printStatistics, formatStatistics
 from modules.correlations import computeCorrelations, printCorrelations, formatCorrelations
 from modules.outliers import detectOutliers, printOutliers, formatOutliers, detectAllOutliers, formatAllOutliers, removeOutlierRows
 from modules.plotting import plotDensity, plotHistogram, plotBoxIQR, plotBoxMeanStd, plotScatter
+from modules.ml import trainAndEvaluate, printComparisonTable, formatComparisonTable, plotPredictions, plotResiduals
 
 def listDataFiles():
     if not os.path.isdir("data"):
@@ -267,6 +268,56 @@ def actionPlotting(data, columns, columnTypes):
                 print(f"Ошибка: {error}")
                 logger.error(f"Ошибка boxplot mean±std: {error}")
 
+def actionML(data, columns, columnTypes):
+    numericCols = [c for c in columns if columnTypes.get(c) == "Числовой"]
+    if len(numericCols) < 2:
+        print("Нужно минимум 2 числовых столбца (цель + признаки).")
+        return
+
+    target = askChoice("Выберите целевой столбец (что прогнозируем)", numericCols)
+    if target is None:
+        return
+
+    features = [c for c in numericCols if c != target]
+    print(f"\nПризнаки (авто): {features}")
+    print("Можно исключить признаки (введите номера через запятую, Enter — оставить все):")
+    for i, f in enumerate(features, start=1):
+        print(f"  {i}. {f}")
+    raw = input("Исключить: ").strip()
+    if raw:
+        try:
+            idxs = {int(x.strip()) for x in raw.split(",") if x.strip().isdigit()}
+            features = [f for i, f in enumerate(features, start=1) if i not in idxs]
+        except ValueError:
+            print("Некорректный ввод, оставляем все признаки.")
+    if not features:
+        print("Нет признаков — ML невозможен.")
+        return
+
+    try:
+        results = trainAndEvaluate(data, features, target)
+    except ValueError as error:
+        print(f"Ошибка: {error}")
+        logger.error(f"Ошибка ML: {error}")
+        return
+
+    printComparisonTable(results)
+
+    fileNameOut = input("\nИмя для сохранения таблицы (без расширения, Enter — не сохранять): ").strip()
+    if fileNameOut:
+        if not fileNameOut.endswith(".txt"):
+            fileNameOut += ".txt"
+        os.makedirs(REPORTS_DIR, exist_ok=True)
+        path = os.path.join(REPORTS_DIR, fileNameOut)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(formatComparisonTable(results))
+        print(f"Таблица сохранена: {path}")
+
+    ans = input("\nПоказать графики предсказаний и остатков? (y/n): ").strip().lower()
+    if ans in ("y", "yes", "д", "да"):
+        plotPredictions(results, target)
+        plotResiduals(results, target)
+
 # меню действий по выбранному файлу
 def fileMenu(fileName):
     while True:
@@ -279,12 +330,13 @@ def fileMenu(fileName):
         print("  4. Выбросы z-score (п. 5)")
         print("  5. Z-score по всем числовым столбцам + очистка (п. 5)")
         print("  6. Диаграммы (п. 8)")
+        print("  7. ML-прогноз (п. 9–11)")
         print("  0. Назад к выбору файла")
 
         choice = input("\nВаш выбор: ").strip()
         if choice == "0":
             return
-        if choice not in {"1", "2", "3", "4", "5", "6"}:
+        if choice not in {"1", "2", "3", "4", "5", "6", "7"}:
             print("Некорректный ввод.")
             continue
 
@@ -322,6 +374,8 @@ def fileMenu(fileName):
             actionAllOutliers(data, columns, columnTypes, fileName)
         elif choice == "6":
             actionPlotting(data, columns, columnTypes)
+        elif choice == "7":
+            actionML(data, columns, columnTypes)
 
 def main():
     dataDir = "data"
