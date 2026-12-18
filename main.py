@@ -6,6 +6,7 @@ from modules.logger import logger
 from modules.metrics import computeStatistics, printStatistics, formatStatistics
 from modules.correlations import computeCorrelations, printCorrelations, formatCorrelations
 from modules.outliers import detectOutliers, printOutliers, formatOutliers, detectAllOutliers, formatAllOutliers, removeOutlierRows
+from modules.plotting import plotDensity, plotHistogram, plotBoxIQR, plotBoxMeanStd, plotScatter
 
 def listDataFiles():
     if not os.path.isdir("data"):
@@ -188,6 +189,84 @@ def actionAllOutliers(data, columns, columnTypes, fileName):
         print("Выбросы не удалены.")
         return data
 
+def actionPlotting(data, columns, columnTypes):
+    while True:
+        print("\n" + "=" * 60)
+        print("ДИАГРАММЫ (п. 8)")
+        print("=" * 60)
+        print("  1. Диаграмма плотности (с mean/median/mode, bandwidth)")
+        print("  2. Гистограмма")
+        print("  3. Boxplot на основе IQR")
+        print("  4. Boxplot на основе mean ± std")
+        print("  5. Диаграмма рассеяния (два столбца)")
+        print("  0. Назад")
+
+        choice = input("\nВаш выбор: ").strip()
+        if choice == "0":
+            return
+        if choice not in {"1", "2", "3", "4", "5"}:
+            print("Некорректный ввод.")
+            continue
+
+        if choice == "5":
+            numericCols = [c for c in columns if columnTypes.get(c) == "Числовой"]
+            if len(numericCols) < 2:
+                print("Нужно минимум 2 числовых столбца.")
+                continue
+            col1 = askChoice("Выберите первый столбец", numericCols)
+            if col1 is None:
+                continue
+            col2 = askChoice("Выберите второй столбец", [c for c in numericCols if c != col1])
+            if col2 is None:
+                continue
+            try:
+                plotScatter(data, col1, col2)
+            except ValueError as error:
+                print(f"Ошибка: {error}")
+                logger.error(f"Ошибка scatter: {error}")
+            continue
+
+        col = askNumericColumn(columns, columnTypes, "Выберите столбец для диаграммы")
+        if col is None:
+            continue
+
+        if choice == "1":
+            bwRaw = input("Введите bandwidth (Enter — авто по Сильверману): ").strip()
+            try:
+                bw = float(bwRaw) if bwRaw else None
+            except ValueError:
+                print("Некорректный bandwidth, используем авто.")
+                bw = None
+            try:
+                plotDensity(data, col, bandwidth=bw)
+            except ValueError as error:
+                print(f"Ошибка: {error}")
+                logger.error(f"Ошибка density: {error}")
+        elif choice == "2":
+            binsRaw = input("Введите количество bins (Enter — 30): ").strip()
+            try:
+                bins = int(binsRaw) if binsRaw else 30
+            except ValueError:
+                print("Некорректное число bins, используем 30.")
+                bins = 30
+            try:
+                plotHistogram(data, col, bins=bins)
+            except ValueError as error:
+                print(f"Ошибка: {error}")
+                logger.error(f"Ошибка histogram: {error}")
+        elif choice == "3":
+            try:
+                plotBoxIQR(data, col)
+            except ValueError as error:
+                print(f"Ошибка: {error}")
+                logger.error(f"Ошибка boxplot IQR: {error}")
+        elif choice == "4":
+            try:
+                plotBoxMeanStd(data, col)
+            except ValueError as error:
+                print(f"Ошибка: {error}")
+                logger.error(f"Ошибка boxplot mean±std: {error}")
+
 # меню действий по выбранному файлу
 def fileMenu(fileName):
     while True:
@@ -198,13 +277,14 @@ def fileMenu(fileName):
         print("  2. Статистика по столбцу (п. 6)")
         print("  3. Корреляции двух столбцов (п. 7)")
         print("  4. Выбросы z-score (п. 5)")
-        print("  0. Назад к выбору файла")
         print("  5. Z-score по всем числовым столбцам + очистка (п. 5)")
+        print("  6. Диаграммы (п. 8)")
+        print("  0. Назад к выбору файла")
 
         choice = input("\nВаш выбор: ").strip()
         if choice == "0":
             return
-        if choice not in {"1", "2", "3", "4", "5"}:
+        if choice not in {"1", "2", "3", "4", "5", "6"}:
             print("Некорректный ввод.")
             continue
 
@@ -216,7 +296,6 @@ def fileMenu(fileName):
             continue
 
         if choice == "1":
-            # полный отчёт
             report = generateReport(data, columns)
             printReport(report, len(data))
             print("\nТипы столбцов после преобразования:")
@@ -241,6 +320,8 @@ def fileMenu(fileName):
             actionOutliers(data, columns, columnTypes)
         elif choice == "5":
             actionAllOutliers(data, columns, columnTypes, fileName)
+        elif choice == "6":
+            actionPlotting(data, columns, columnTypes)
 
 def main():
     dataDir = "data"

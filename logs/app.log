@@ -1303,3 +1303,34 @@
 2026-12-16 23:59:29 | INFO     | Столбцов: 26 — ['price', 'highway-mpg', 'city-mpg', 'peak-rpm', 'horsepower', 'compression-ratio', 'stroke', 'bore', 'fuel-system', 'engine-size', 'num-of-cylinders', 'engine-type', 'curb-weight', 'height', 'width', 'length', 'wheel-base', 'engine-location', 'drive-wheels', 'body-style', 'num-of-doors', 'aspiration', 'fuel-type', 'make', 'normalized-losses', 'symboling']
 2026-12-16 23:59:29 | INFO     | Загружено строк: 205, пропущено битых: 0
 2026-12-16 23:59:30 | INFO     | Ошибок преобразования типов: 0
+2026-12-18 21:50:26 | INFO     | ======================================================================
+2026-12-18 21:50:26 | INFO     | ОБРАБОТКА ФАЙЛА: customer_dataset.csv
+2026-12-18 21:50:26 | INFO     | ======================================================================
+2026-12-18 21:50:26 | INFO     | Файл data\customer_dataset.csv прочитан, кодировка: utf-8-sig
+2026-12-18 21:50:26 | INFO     | Разделитель: ','
+2026-12-18 21:50:26 | INFO     | Столбцов: 9 — ['Customer_ID', 'Name', 'Age', 'Gender', 'Email', 'Phone', 'Country', 'Signup_Date', 'Purchase_Amount']
+2026-12-18 21:50:26 | INFO     | Загружено строк: 1000, пропущено битых: 0
+2026-12-18 21:50:27 | INFO     | Ошибок преобразования типов: 0
+2026-12-18 21:50:40 | INFO     | Построена гистограмма: Purchase_Amount, bins=25
+2026-12-18 22:30:42 | INFO     | Статистика по 'Purchase_Amount': n=1000, mean=2498.99, std=1427.14
+2026-12-18 22:30:42 | INFO     | Построен boxplot (IQR): Purchase_Amount
+2026-12-18 22:33:22 | INFO     | ======================================================================
+2026-12-18 22:33:22 | INFO     | ОБРАБОТКА ФАЙЛА: customer_dataset.csv
+2026-12-18 22:33:22 | INFO     | ======================================================================
+2026-12-18 22:33:22 | INFO     | Файл data\customer_dataset.csv прочитан, кодировка: utf-8-sig
+2026-12-18 22:33:22 | INFO     | Разделитель: ','
+2026-12-18 22:33:22 | INFO     | Столбцов: 9 — ['Customer_ID', 'Name', 'Age', 'Gender', 'Email', 'Phone', 'Country', 'Signup_Date', 'Purchase_Amount']
+2026-12-18 22:33:22 | INFO     | Загружено строк: 1000, пропущено битых: 0
+2026-12-18 22:33:24 | INFO     | Ошибок преобразования типов: 0
+2026-12-18 22:33:36 | INFO     | Статистика по 'Purchase_Amount': n=1000, mean=2498.99, std=1427.14
+2026-12-18 22:33:36 | INFO     | Построена диаграмма плотности: Purchase_Amount, bandwidth=379.9911
+2026-12-18 22:37:18 | INFO     | ======================================================================
+2026-12-18 22:37:18 | INFO     | ОБРАБОТКА ФАЙЛА: sales_dataset.csv
+2026-12-18 22:37:18 | INFO     | ======================================================================
+2026-12-18 22:37:18 | INFO     | Файл data\sales_dataset.csv прочитан, кодировка: utf-8-sig
+2026-12-18 22:37:18 | INFO     | Разделитель: ','
+2026-12-18 22:37:18 | INFO     | Столбцов: 8 — ['Transaction_ID', 'Customer_ID', 'Transaction_Date', 'Product_Category', 'Payment_Method', 'Transaction_Amount', 'Discount_Applied', 'Is_Fraudulent']
+2026-12-18 22:37:18 | INFO     | Загружено строк: 1000, пропущено битых: 0
+2026-12-18 22:37:19 | INFO     | Ошибок преобразования типов: 0
+2026-12-18 22:37:24 | INFO     | Статистика по 'Discount_Applied': n=862, mean=17.06, std=16.56
+2026-12-18 22:37:24 | INFO     | Построена диаграмма плотности: Discount_Applied, bandwidth=4.5432
