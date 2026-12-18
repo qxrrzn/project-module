@@ -1,23 +1,23 @@
 import os
 from modules.dataLoader import readCsv
 from modules.dataAnalyzer import generateReport, printReport
-from modules.dataCleaner import normalizeValues, removeDuplicates, convertDataTypes, validateColumns
+from modules.dataCleaner import normalizeValues, removeDuplicates, convertDataTypes, validateColumns, saveCsv
 from modules.logger import logger
 from modules.metrics import computeStatistics, printStatistics, formatStatistics
+from modules.correlations import computeCorrelations, printCorrelations, formatCorrelations
+from modules.outliers import detectOutliers, printOutliers, formatOutliers, detectAllOutliers, formatAllOutliers, removeOutlierRows
 
-DATA_FILES = [
-    "automobile_dataset.csv",
-    "customer_dataset.csv",
-    "HR_dataset.csv",
-    "IMDB_dataset.csv",
-    "sales_dataset.csv",
-    "jobs_dataset.csv",
-]
+def listDataFiles():
+    if not os.path.isdir("data"):
+        return []
+    return sorted(
+        f for f in os.listdir("data") if f.lower().endswith(".csv")
+    )
 
 REPORTS_DIR = "reports"
 
-# обработка файла: загрузка, отчет до очистки, очистка, преобразование типов, снова отчет
-def processFile(filePath):
+# загрузка и подготовка файла (без печати отчёта)
+def loadFile(filePath):
     logger.info("=" * 70)
     logger.info(f"ОБРАБОТКА ФАЙЛА: {os.path.basename(filePath)}")
     logger.info("=" * 70)
@@ -25,27 +25,17 @@ def processFile(filePath):
     data, columns, skippedRows = readCsv(filePath)
     columns = validateColumns(columns)
 
-    print(f"\n{'=' * 70}")
-    print(f"ФАЙЛ: {os.path.basename(filePath)}")
-    print(f"{'=' * 70}")
+    print(f"\nФАЙЛ: {os.path.basename(filePath)}")
     print(f"Загружено строк:      {len(data)}")
     print(f"Пропущено битых:      {skippedRows}")
     print(f"Столбцов:             {len(columns)}")
 
-    report = generateReport(data, columns)
-    printReport(report, len(data))
-
     data = normalizeValues(data)
     data, removedCount = removeDuplicates(data)
-    print(f"\nУдалено дубликатов:   {removedCount}")
-    print(f"Осталось строк:       {len(data)}")
+    print(f"Удалено дубликатов:   {removedCount}")
 
     data, errorCount, columnTypes = convertDataTypes(data, columns)
     print(f"Ошибок преобразования: {errorCount}")
-
-    print("\nТипы столбцов после преобразования:")
-    for col in columns:
-        print(f"  {col}: {columnTypes.get(col, '?')}")
 
     return data, columns, columnTypes
 
@@ -101,6 +91,103 @@ def actionStatistics(data, columns, columnTypes):
             f.write(formatStatistics(result))
         print(f"Статистика сохранена: {path}")
 
+# корреляции по двум выбранным столбцам
+def actionCorrelations(data, columns, columnTypes):
+    numericCols = [c for c in columns if columnTypes.get(c) == "Числовой"]
+    if len(numericCols) < 2:
+        print("Нужно минимум 2 числовых столбца.")
+        return
+
+    col1 = askChoice("Выберите первый столбец", numericCols)
+    if col1 is None:
+        return
+    col2 = askChoice("Выберите второй столбец", [c for c in numericCols if c != col1])
+    if col2 is None:
+        return
+
+    try:
+        result = computeCorrelations(data, col1, col2)
+    except ValueError as error:
+        print(f"Ошибка: {error}")
+        logger.error(f"Ошибка корреляций: {error}")
+        return
+
+    printCorrelations(result)
+
+    fileName = input("\nИмя для сохранения отчёта (без расширения, Enter — не сохранять): ").strip()
+    if fileName:
+        if not fileName.endswith(".txt"):
+            fileName += ".txt"
+        os.makedirs(REPORTS_DIR, exist_ok=True)
+        path = os.path.join(REPORTS_DIR, fileName)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(formatCorrelations(result))
+        print(f"Корреляции сохранены: {path}")
+
+# выбросы по выбранному столбцу (z-score)
+def actionOutliers(data, columns, columnTypes):
+    col = askNumericColumn(columns, columnTypes, "Выберите столбец для z-score")
+    if col is None:
+        return
+
+    try:
+        result = detectOutliers(data, col)
+    except ValueError as error:
+        print(f"Ошибка: {error}")
+        logger.error(f"Ошибка выбросов: {error}")
+        return
+
+    printOutliers(result)
+
+    fileName = input("\nИмя для сохранения отчёта (без расширения, Enter — не сохранять): ").strip()
+    if fileName:
+        if not fileName.endswith(".txt"):
+            fileName += ".txt"
+        os.makedirs(REPORTS_DIR, exist_ok=True)
+        path = os.path.join(REPORTS_DIR, fileName)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(formatOutliers(result))
+        print(f"Выбросы сохранены: {path}")
+
+def actionAllOutliers(data, columns, columnTypes, fileName):
+    print("\n" + "=" * 60)
+    print("Z-SCORE ПО ВСЕМ ЧИСЛОВЫМ СТОЛБЦАМ")
+    print("=" * 60)
+
+    results = detectAllOutliers(data, columns, columnTypes)
+    if not results:
+        print("В этом файле нет числовых столбцов.")
+        return None
+
+    print(formatAllOutliers(results))
+
+    fileNameOut = input("\nИмя для сохранения сводки (без расширения, Enter — не сохранять): ").strip()
+    if fileNameOut:
+        if not fileNameOut.endswith(".txt"):
+            fileNameOut += ".txt"
+        os.makedirs(REPORTS_DIR, exist_ok=True)
+        path = os.path.join(REPORTS_DIR, fileNameOut)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(formatAllOutliers(results))
+        print(f"Сводка сохранена: {path}")
+
+    answer = input("\nУдалить строки с выбросами? (y/n): ").strip().lower()
+    if answer in ("y", "yes", "д", "да"):
+        cleaned, removed = removeOutlierRows(data, columns, columnTypes)
+        print(f"Удалено строк с выбросами: {removed}")
+        print(f"Осталось строк:            {len(cleaned)}")
+
+        baseName = os.path.splitext(fileName)[0]
+        cleanedFileName = f"cleaned_{baseName}.csv"
+        cleanedPath = os.path.join("data", cleanedFileName)
+        saveCsv(cleaned, columns, cleanedPath)
+        print(f"Очищенные данные сохранены: {cleanedPath}")
+        print(f"Теперь можно выбрать '{cleanedFileName}' в главном меню.")
+        return cleaned
+    else:
+        print("Выбросы не удалены.")
+        return data
+
 # меню действий по выбранному файлу
 def fileMenu(fileName):
     while True:
@@ -109,24 +196,33 @@ def fileMenu(fileName):
         print(f"{'=' * 60}")
         print("  1. Отчёт по файлу (п. 2)")
         print("  2. Статистика по столбцу (п. 6)")
+        print("  3. Корреляции двух столбцов (п. 7)")
+        print("  4. Выбросы z-score (п. 5)")
         print("  0. Назад к выбору файла")
+        print("  5. Z-score по всем числовым столбцам + очистка (п. 5)")
 
         choice = input("\nВаш выбор: ").strip()
         if choice == "0":
             return
-        if choice not in {"1", "2"}:
+        if choice not in {"1", "2", "3", "4", "5"}:
             print("Некорректный ввод.")
             continue
 
         try:
-            data, columns, columnTypes = processFile(os.path.join("data", fileName))
+            data, columns, columnTypes = loadFile(os.path.join("data", fileName))
         except (FileNotFoundError, PermissionError, ValueError) as error:
             print(f"Ошибка загрузки: {error}")
             logger.error(f"Ошибка загрузки {fileName}: {error}")
             continue
 
         if choice == "1":
-            # отчёт уже напечатан в processFile
+            # полный отчёт
+            report = generateReport(data, columns)
+            printReport(report, len(data))
+            print("\nТипы столбцов после преобразования:")
+            for col in columns:
+                print(f"  {col}: {columnTypes.get(col, '?')}")
+
             fileNameOut = input("\nИмя для сохранения отчёта (без расширения, Enter — не сохранять): ").strip()
             if fileNameOut:
                 if not fileNameOut.endswith(".txt"):
@@ -135,12 +231,16 @@ def fileMenu(fileName):
                 path = os.path.join(REPORTS_DIR, fileNameOut)
                 with open(path, "w", encoding="utf-8") as f:
                     from modules.dataAnalyzer import formatReport
-                    report = generateReport(data, columns)
                     f.write(formatReport(report, len(data)))
                 print(f"Отчёт сохранён: {path}")
         elif choice == "2":
             actionStatistics(data, columns, columnTypes)
-
+        elif choice == "3":
+            actionCorrelations(data, columns, columnTypes)
+        elif choice == "4":
+            actionOutliers(data, columns, columnTypes)
+        elif choice == "5":
+            actionAllOutliers(data, columns, columnTypes, fileName)
 
 def main():
     dataDir = "data"
@@ -150,11 +250,12 @@ def main():
         return
 
     while True:
+        files = listDataFiles()
         print("\n" + "=" * 60)
         print("АНАЛИЗАТОР ДАННЫХ — ГЛАВНОЕ МЕНЮ")
         print("=" * 60)
         print("Доступные файлы:")
-        for i, f in enumerate(DATA_FILES, start=1):
+        for i, f in enumerate(files, start=1):
             print(f"  {i}. {f}")
         print("  0. Выход")
 
@@ -165,8 +266,8 @@ def main():
             return
         if raw.isdigit():
             idx = int(raw)
-            if 1 <= idx <= len(DATA_FILES):
-                fileMenu(DATA_FILES[idx - 1])
+            if 1 <= idx <= len(files):
+                fileMenu(files[idx - 1])
                 continue
         print("Некорректный ввод. Введите номер файла или 0.")
 

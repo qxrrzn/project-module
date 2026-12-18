@@ -72,7 +72,7 @@ def parseDate(value):
         "%Y-%m-%d", "%d.%m.%Y", "%d-%m-%Y", "%Y/%m/%d",
         "%m/%d/%Y", "%m %d %Y", "%d %m %Y", "%m-%d-%Y",
         "%d %b %y", "%d %b %Y", "%b %d, %Y", "%B %d, %Y",
-        "%Y.%m.%d", "%m-%d-%y", "%m/%d-%y", "%B %d, %Y",
+        "%Y.%m.%d", "%m-%d-%y", "%m/%d-%y", "%B %d, %Y", "%d/%m/%Y"
     ]
     for fmt in dateFormats:
         try:

@@ -1,5 +1,6 @@
 from modules.dataAnalyzer import detectColumnType, getColumnValues, isMissing, parseDate, parseNumber
 from modules.logger import logger
+import csv
 
 MISSING_VALUES = ["", "n/a", "na", "nan", "null", "none", "#n/a", "inf", "-"]
 
@@ -114,3 +115,12 @@ def validateColumns(columns):
     if len(fixed) != len(set(fixed)):
         raise ValueError("Обнаружены повторяющиеся названия столбцов.")
     return fixed
+
+# сохраняет данные в новый csv файл
+def saveCsv(data, columns, filePath):
+    with open(filePath, "w", encoding="utf-8", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=columns)
+        writer.writeheader()
+        for row in data:
+            writer.writerow(row)
+    logger.info(f"Сохранено строк: {len(data)} → {filePath}")
