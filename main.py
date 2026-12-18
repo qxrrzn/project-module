@@ -5,6 +5,7 @@ from modules.dataCleaner import normalizeValues, removeDuplicates, convertDataTy
 from modules.logger import logger
 from modules.metrics import computeStatistics, printStatistics, formatStatistics
 from modules.correlations import computeCorrelations, printCorrelations, formatCorrelations
+from modules.outliers import detectOutliers, printOutliers, formatOutliers
 
 DATA_FILES = [
     "automobile_dataset.csv",
@@ -67,6 +68,7 @@ def askNumericColumn(columns, columnTypes, prompt="Выберите числов
         return None
     return askChoice(prompt, numericCols)
 
+
 # статистика по выбранному столбцу
 def actionStatistics(data, columns, columnTypes):
     col = askNumericColumn(columns, columnTypes, "Выберите столбец для статистики")
@@ -125,6 +127,31 @@ def actionCorrelations(data, columns, columnTypes):
             f.write(formatCorrelations(result))
         print(f"Корреляции сохранены: {path}")
 
+# выбросы по выбранному столбцу (z-score)
+def actionOutliers(data, columns, columnTypes):
+    col = askNumericColumn(columns, columnTypes, "Выберите столбец для z-score")
+    if col is None:
+        return
+
+    try:
+        result = detectOutliers(data, col)
+    except ValueError as error:
+        print(f"Ошибка: {error}")
+        logger.error(f"Ошибка выбросов: {error}")
+        return
+
+    printOutliers(result)
+
+    fileName = input("\nИмя для сохранения отчёта (без расширения, Enter — не сохранять): ").strip()
+    if fileName:
+        if not fileName.endswith(".txt"):
+            fileName += ".txt"
+        os.makedirs(REPORTS_DIR, exist_ok=True)
+        path = os.path.join(REPORTS_DIR, fileName)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(formatOutliers(result))
+        print(f"Выбросы сохранены: {path}")
+
 # меню действий по выбранному файлу
 def fileMenu(fileName):
     while True:
@@ -134,12 +161,13 @@ def fileMenu(fileName):
         print("  1. Отчёт по файлу (п. 2)")
         print("  2. Статистика по столбцу (п. 6)")
         print("  3. Корреляции двух столбцов (п. 7)")
+        print("  4. Выбросы z-score (п. 5)")
         print("  0. Назад к выбору файла")
 
         choice = input("\nВаш выбор: ").strip()
         if choice == "0":
             return
-        if choice not in {"1", "2", "3"}:
+        if choice not in {"1", "2", "3", "4"}:
             print("Некорректный ввод.")
             continue
 
@@ -151,6 +179,7 @@ def fileMenu(fileName):
             continue
 
         if choice == "1":
+            # полный отчёт
             report = generateReport(data, columns)
             printReport(report, len(data))
             print("\nТипы столбцов после преобразования:")
@@ -171,6 +200,8 @@ def fileMenu(fileName):
             actionStatistics(data, columns, columnTypes)
         elif choice == "3":
             actionCorrelations(data, columns, columnTypes)
+        elif choice == "4":
+            actionOutliers(data, columns, columnTypes)
 
 def main():
     dataDir = "data"
